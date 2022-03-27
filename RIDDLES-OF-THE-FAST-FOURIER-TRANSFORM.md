@@ -21,7 +21,7 @@ These factors hinder high-precision analysis and fine processing of results furt
 
 The article presents an effective way to overcome such "inconvenient" features of the algorithm.
 
-The materials are provided with illustrations, however, for a deeper dive into the topic, it is recommended [to download the Solfeggio desktop application for high-precision signal processing and visualization] (http://makeloft.xyz/ru/workroom/solfeggio). With its help, you can examine a signal in detail and "probe" its spectrums at various scale levels: from the overall picture up to particular discrete readings.
+The materials are provided with illustrations, however, for a deeper dive into the topic, it is recommended [to download the Solfeggio desktop application for high-precision signal processing and visualization](http://makeloft.xyz/ru/workroom/solfeggio). With its help, you can examine a signal in details and "probe" its spectrums at various scale levels: from the overall picture up to particular discrete samples.
 
 IMPORTANT! The program and algorithmic developments are free for educational and non-commercial use, but there are a range of important restrictions on usage scopes. Please, before intercalation the presented developments in any projects, carefully read the small [agreement](http://makeloft.xyz/agreement)...
 
