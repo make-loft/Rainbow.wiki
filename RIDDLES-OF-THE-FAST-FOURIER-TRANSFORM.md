@@ -249,7 +249,7 @@ From what observations are the formulas have been derived?
 
 Let consider the magnitude and phase spectrums of a single harmonic when the frequency falls on a division of a discrete lattice and on different parts of the interval between two nearby divisions.
 
-The frequency of the i-th lattice division can be calculated by the following formula
+The frequency of the _i_-th lattice division can be calculated by the following formula
 
 ```csharp
 	var binToFrequency = sampleRate / frameSize;
