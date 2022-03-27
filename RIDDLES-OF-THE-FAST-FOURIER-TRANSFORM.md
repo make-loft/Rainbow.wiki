@@ -258,7 +258,7 @@ The frequency of the i-th lattice division can be calculated by the following fo
 
 ![uc?id=12zxd5UkglH5EvqmfOCR4NZUIzGOfhvH9](https://user-content.gitlab-static.net/964c2e39cfb979f27a5f2f93af61c87e9974d2ba/68747470733a2f2f64726976652e676f6f676c652e636f6d2f75633f69643d31564270526e78737653657a76566a564233764d304d375a4d55464b564f41596d)
 
-*Figure 4: the harmonic shift from 516.08 to 566.08 Hz by 10 Hz steps *
+_Figure 4: the harmonic shift from 516.08 to 566.08 Hz by 10 Hz steps_
 
 When a harmonic hits a grating division, a clear peak is observed in the magnitude spectrum, and the effect of spectral leakage is absent, the magnitude values ​​at the remaining divisions are close to zero. The phase value is also determined with high accuracy, however, sharp phase jumps begin to be observed in the phase spectrum.
 
@@ -289,7 +289,7 @@ Performing substitutions and transformations with simplifications leads to follo
 The magnitude value is a bit more difficult to guess, but with a fairly high accuracy it is described by the expression
 
 ```csharp
-			var bcM = (bM + cM) - (aM + dM) / Pi.Half;		
+			var bcM = (bM + cM) - (aM + dM) / Pi.Half;
 ```
 
 It is necessary to mention methods for detecting leaked peaks in a signal for their further interpolation. There are two characteristic features by which a candidate can be identified: a cut peak in the magnitude spectrum and a jump in the phase spectrum. But the combined probabilistic approach is more reliable.
