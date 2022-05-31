@@ -58,29 +58,26 @@ The interpolation method is intuitive and surprisingly computationally simple. I
 So, first, consider the classic Fast Fourier Transform algorithm in C#. Below there are two modifications of the "butterfly" operation (with decimation in time and in frequency), which differ in the order and structure of the cycles, but ultimately lead to the same result
 
 ```csharp
-		private static void DecimationInFrequency(ref Complex[] sample, bool direct)
+		private static void DecimationInFrequency(ref Complex[] sample, System.Func<int, Complex[]> getRotor)
 		{
 			if (sample.Length < 2) return;
-			var length = sample.Length / 2; // sample.Length >> 1
+			var length = sample.Length / 2;
 
 			var sampleA = new Complex[length];
 			var sampleB = new Complex[length];
-
-			var abs = (Pi.Single / length).InvertSign(direct);
-			var rotorBase = new Complex(Cos(abs), Sin(abs));
-			var rotor = Complex.One; // rotor = rotorBase.Pow(0)
+			var rotor = getRotor(length);
 
 			for (int i = 0, j = length; i < length; i++, j++)
 			{
 				var a = sample[i];
 				var b = sample[j];
+
 				sampleA[i] = a + b;
-				sampleB[i] = (a - b) * rotor;
-				rotor *= rotorBase; // rotor = rotorBase.Pow(i + 1)
+				sampleB[i] = (a - b) * rotor[i];
 			}
 
-			DecimationInFrequency(ref sampleA, direct);
-			DecimationInFrequency(ref sampleB, direct);
+			DecimationInFrequency(ref sampleA, getRotor);
+			DecimationInFrequency(ref sampleB, getRotor);
 
 			for (int i = 0, j = 0; i < length; i++) // j += 2
 			{
@@ -88,22 +85,20 @@ So, first, consider the classic Fast Fourier Transform algorithm in C#. Below th
 				sample[j++] = sampleB[i];
 			}
 		}
+
 ```
 
 [gitlab](https://gitlab.com/Makeloft-Studio/Rainbow/-/blob/master/Rainbow/Butterfly.DecimationInFrequency.cs), [bitbucket](https://bitbucket.org/Makeloft/rainbow/src/master/Rainbow/Butterfly.DecimationInFrequency.cs), [github](https://github.com/make-loft/Rainbow/blob/master/Rainbow/Butterfly.DecimationInFrequency.cs)
 
 ```csharp
-		private static void DecimationInTime(ref Complex[] sample, bool direct)
+		private static void DecimationInTime(ref Complex[] sample, System.Func<int, Complex[]> getRotor)
 		{
 			if (sample.Length < 2) return;
-			var length = sample.Length / 2; // sample.Length >> 1
+			var length = sample.Length / 2;
 
 			var sampleA = new Complex[length];
 			var sampleB = new Complex[length];
-
-			var abs = (Pi.Single / length).InvertSign(direct);
-			var rotorBase = new Complex(Cos(abs), Sin(abs));
-			var rotor = Complex.One; // rotor = rotorBase.Pow(0)
+			var rotor = getRotor(length);
 
 			for (int i = 0, j = 0; i < length; i++) // j+=2
 			{
@@ -111,23 +106,23 @@ So, first, consider the classic Fast Fourier Transform algorithm in C#. Below th
 				sampleB[i] = sample[j++];
 			}
 
-			DecimationInTime(ref sampleA, direct);
-			DecimationInTime(ref sampleB, direct);
+			DecimationInTime(ref sampleA, getRotor);
+			DecimationInTime(ref sampleB, getRotor);
 
 			for (int i = 0, j = length; i < length; i++, j++)
 			{
 				var a = sampleA[i];
-				var b = sampleB[i] * rotor;
+				var b = sampleB[i] * rotor[i];
+
 				sample[i] = a + b;
 				sample[j] = a - b;
-				rotor *= rotorBase; // rotor = rotorBase.Pow(i + 1)
 			}
 		}
 ```
 
 [gitlab](https://gitlab.com/Makeloft-Studio/Rainbow/-/blob/master/Rainbow/Butterfly.DecimationInTime.cs), [bitbucket](https://bitbucket.org/Makeloft/rainbow/src/master/Rainbow/Butterfly.DecimationInTime.cs), [github](https://github.com/make-loft/Rainbow/blob/master/Rainbow/Butterfly.DecimationInTime.cs)
 
-Normalization of values after the "butterfly" operation performs by the following way
+There are normalization of values after the "butterfly" operation performs and calculation of a rotor
 
 ```csharp
 	public static partial class Butterfly
@@ -135,14 +130,32 @@ Normalization of values after the "butterfly" operation performs by the followin
 		public static Complex[] Transform(this IEnumerable<Complex> sample, bool direct, bool inTime = false)
 		{
 			var workSample = sample.ToArray();
+			var rotors = direct ? DirectRotors : RevertRotors;
+			Complex[] getRotor(int length) => rotors.TryGetValue(length, out var rotor)
+				? rotor
+				: rotors[length] = GenerateRotor(length, direct);
 
-			if (inTime) DecimationInTime(ref workSample, direct);
-			else DecimationInFrequency(ref workSample, direct);
+			if (inTime) DecimationInTime(ref workSample, getRotor);
+			else DecimationInFrequency(ref workSample, getRotor);
 
-			double factor = direct ? workSample.Length / 2 : 2;
-			for (var i = 0; i < workSample.Length; i++) workSample[i] /= factor;
+			double normalizationFactor = direct ? workSample.Length / 2 : 2;
+			for (var i = 0; i < workSample.Length; i++)
+				workSample[i] /= normalizationFactor;
 
 			return workSample;
+		}
+
+		static readonly Dictionary<int, Complex[]> DirectRotors = new();
+		static readonly Dictionary<int, Complex[]> RevertRotors = new();
+
+		static Complex[] GenerateRotor(int length, bool direct)
+		{
+			var abs = (Pi.Single / length).InvertSign(direct);
+			var rotorBase = new Complex(Cos(abs), Sin(abs));
+			var rotor = new Complex[length];
+			for (var i = 0; i < length; i++)
+				rotor[i] = Complex.Pow(rotorBase, i);
+			return rotor;
 		}
 	}
 ```
@@ -162,7 +175,7 @@ public static IEnumerable<Bin> Interpolate(this IList<Bin> spectrum, List<int> r
 {
 	resonances?.Clear();
 
-	var count = spectrum.Count / 2 - 4;
+	var count = spectrum.Count / 2 - 1;
 	for (var i = 0; i < count; i++)
 	{
 		/* Frequency (F); Magnitude (M); Phase (P); */
@@ -190,7 +203,7 @@ public static IEnumerable<Bin> Interpolate(this IList<Bin> spectrum, List<int> r
 		if (peakProbabilityByMagnitude > 0.5 && peakProbabilityByPhase < 0.5)
 			resonances?.Add(i);
 
-		if (peakProbability > 0.5)
+		if (0.5 < peakProbability  && peakProbability < 1.5)
 		{
 			/*
 			var halfStepF = (cF - bF) / 2;
@@ -203,6 +216,11 @@ public static IEnumerable<Bin> Interpolate(this IList<Bin> spectrum, List<int> r
 			var bcM = (bM + cM) - (aM + dM) / Pi.Half;
 			var bcP = bP + (bcF - bF) * (cP - bP) / (cF - bF);
 			/* y(x) = y0 + ( x  - x0) * (y1 - y0) / (x1 - x0) */
+
+			if (cP > bP)
+				bcP += Pi.Double * (cF - bcF) / (cF - bF);
+			if (bcP > Pi.Single)
+				bcP -= Pi.Double;
 
 			var abF = aF + (bcF - bF);
 			var abM = aM;
@@ -230,13 +248,18 @@ public static IEnumerable<Bin> Interpolate(this IList<Bin> spectrum, List<int> r
 
 **Accurate measure of frequency, magnitude and phase of signal harmonics**
 
-There are three key lines
+There are following key lines
 
 ```csharp
 			var bcF = (bF * bM + cF * cM) / (bM + cM);
 			var bcM = (bM + cM) - (aM + dM) / Pi.Half;
 			var bcP = bP + (bcF - bF) * (cP - bP) / (cF - bF);
 			/* y(x) = y0 + ( x  - x0) * (y1 - y0) / (x1 - x0) */
+
+			if (cP > bP)
+				bcP += Pi.Double * (cF - bcF) / (cF - bF);
+			if (bcP > Pi.Single)
+				bcP -= Pi.Double;
 ```
 
 Exactly by these formulas the frequency, magnitude and phase of a leaked over the spectrum harmonic calculates with fairly high accuracy. The first and third formulas for frequency and phase had been derived intuitively, the second for magnitude had been chosen experimentally. At the time this article writing strictly mathematical justification for these formulas have not found.
@@ -284,6 +307,11 @@ Performing substitutions and transformations with simplifications leads to follo
 					
 			var bcP = bP + (bcF - bF) * (cP - bP) / (cF - bF);
 			/* y(x) = y0 + ( x  - x0) * (y1 - y0) / (x1 - x0) */
+
+			if (cP > bP)
+				bcP += Pi.Double * (cF - bcF) / (cF - bF);
+			if (bcP > Pi.Single)
+				bcP -= Pi.Double;
 ```
 
 The magnitude value is a bit more difficult to guess, but with a fairly high accuracy it is described by the expression
@@ -314,7 +342,7 @@ It is necessary to mention methods for detecting leaked peaks in a signal for th
 		if (peakProbabilityByMagnitude > 0.5 && peakProbabilityByPhase < 0.5)
 			resonances?.Add(i);
 
-		if (peakProbability > 0.5)
+		if (0.5 < peakProbability && peakProbability < 1.5)
 ```
 
 **Detection of resonances**
@@ -373,4 +401,4 @@ RU: [makeloft](http://makeloft.xyz/ru/%D1%83%D1%80%D0%BE%D0%BA%D0%B8/%D0%BE%D0%B
 
 PLAYGROUND
 
-[sharplab.io](https://sharplab.io/#v2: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=)
+[sharplab.io](https://sharplab.io/#v2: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)
